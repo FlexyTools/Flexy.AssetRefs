@@ -46,3 +46,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Flexy.AssetRefs::Flexy.AssetRefs.ContentService_LocalContentDirectory
   _pathType: 0
   _contentDirectoryPath: MainCD
+  _enableSpriteAtlasResolving: 1

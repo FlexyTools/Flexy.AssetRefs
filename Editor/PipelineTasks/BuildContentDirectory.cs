@@ -2,6 +2,8 @@
 using Unity.Loading;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.U2D;
+using UnityEngine.U2D;
 using BuildCompression = UnityEngine.BuildCompression;
 
 namespace Flexy.AssetRefs.Editor.PipelineTasks;
@@ -59,7 +61,7 @@ public class BuildContentDirectory : IPipelineTask
 
 		var sceneList = ctx.Get<SceneList>().Where(@ref => !@ref.IsNone).Distinct().ToList();
 
-		if (LeaveFirstSceneForBuildSettings)
+		if (LeaveFirstSceneForBuildSettings && sceneList.Count > 0)
 		{
 			SceneList.Internal.ReplaceRefs( ctx.Get<SceneList>(), new List<SceneRef>{sceneList[0]} );
 			sceneList.RemoveAt(0);
@@ -73,6 +75,26 @@ public class BuildContentDirectory : IPipelineTask
 
 			sceneLoadables	.Add(LoadableSceneIdEditorUtility.CreateLoadableSceneId(sceneRef.Uid.ToGUID()));
 			sceneNames		.Add(sceneAsset.name);
+		}
+
+		var atlasLoadables	= new List<LoadableObjectId>();
+		var atlasNames		= new List<String>();
+
+		if (ServicePrefab.EnableSpriteAtlasResolving)
+		{
+			foreach (var atlasGuid in AssetDatabase.FindAssets("t:SpriteAtlas"))
+			{
+				var atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(AssetDatabase.GUIDToAssetPath(atlasGuid));
+				if (!atlas || !atlas.IsIncludeInBuild())
+					continue;
+
+				var objectId = LoadableObjectIdEditorUtility.CreateLoadableObjectId(atlas);
+				if (!objectId.IsValid)
+					throw new BuildFailedException($"Can not create LoadableObjectId for sprite atlas '{atlas.name}'.");
+
+				atlasLoadables	.Add(objectId);
+				atlasNames		.Add(atlas.name);
+			}
 		}
 
 		var directory = Path.GetDirectoryName(CatalogAssetPath);
@@ -89,7 +111,7 @@ public class BuildContentDirectory : IPipelineTask
 			AssetDatabase.CreateAsset(catalog, CatalogAssetPath);
 		}
 
-		catalog			.SetLoadables	(assetRefs.ToArray(), assetLoadables.ToArray(), sceneLoadables.ToArray(), sceneNames.ToArray());
+		catalog			.SetLoadables	(assetRefs.ToArray(), assetLoadables.ToArray(), sceneLoadables.ToArray(), sceneNames.ToArray(), atlasLoadables.ToArray(), atlasNames.ToArray());
 		EditorUtility	.SetDirty		(catalog);
 		AssetDatabase	.SaveAssets		();
 		AssetDatabase	.ImportAsset	(CatalogAssetPath, ImportAssetOptions.ForceSynchronousImport);
@@ -121,7 +143,7 @@ public class BuildContentDirectory : IPipelineTask
 
 		Debug.Log(
 			$"[ContentCatalogBuilder] Built content directory '{BuildName}' at '{Path.GetFullPath(OutputPath)}'. " +
-			$"Assets: {assetRefs.Count}, scenes: {sceneLoadables.Count}, size: {report.summary.totalSize} bytes.");
+			$"Assets: {assetRefs.Count}, scenes: {sceneLoadables.Count}, sprite atlases: {atlasLoadables.Count}, size: {report.summary.totalSize} bytes.");
 	}
 }
 #endif

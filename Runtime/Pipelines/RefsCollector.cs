@@ -18,7 +18,15 @@ public static class		RefsCollector
 	}
 	public static	List<AssetRef>	CollectRefsDeep		( System.Object obj, params String[]? ignoreFields )	
 	{
-		var result	= new List<AssetRef>();
+		var result = new List<AssetRef>();
+		CollectRefsDeep( obj, ignoreFields, new HashSet<Object>(), result );
+		return result;
+	}
+	private static	void			CollectRefsDeep		( System.Object obj, String[]? ignoreFields, HashSet<Object> visited, List<AssetRef> result )	
+	{
+		if (obj is Object unityObj && !visited.Add(unityObj))
+			return;
+		
 		var type	= obj.GetType();
 			
 		var fields	= new List<FieldInfo>();
@@ -58,6 +66,9 @@ public static class		RefsCollector
 			{
 				foreach (var e in enumerable)
 				{
+					if (e == null)
+						continue;
+					
 					var eType = e.GetType( );
 					
 					if (eType.IsPrimitive | eType == typeof(String))
@@ -70,16 +81,14 @@ public static class		RefsCollector
 					}
 					else
 					{
-						result.AddRange( CollectRefsDeep( e ) );
+						CollectRefsDeep( e, null, visited, result );
 					}
 				}
 			}
 			else
 			{
-				result.AddRange( CollectRefsDeep( fieldObj ) );
+				CollectRefsDeep( fieldObj, null, visited, result );
 			}
 		}
-			
-		return result;
 	}
 }

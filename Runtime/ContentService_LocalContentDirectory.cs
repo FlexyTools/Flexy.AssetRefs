@@ -1,5 +1,6 @@
 using System.IO;
 using Unity.Loading;
+using UnityEngine.U2D;
 
 namespace Flexy.AssetRefs
 {
@@ -8,9 +9,12 @@ namespace Flexy.AssetRefs
 #if UNITY_6000_6_OR_NEWER
 		[SerializeField] EPathType	_pathType				= EPathType.StreamingAssets;
 		[SerializeField] String		_contentDirectoryPath	= "MainCD";
+		[SerializeField] Boolean	_enableSpriteAtlasResolving	= true;
 		
 		private ContentDirectoryHandle		_contentDirectory;
 		private ContentDirectoryCatalog[]	_contentCatalogs = Array.Empty<ContentDirectoryCatalog>();
+
+		public	Boolean					EnableSpriteAtlasResolving => _enableSpriteAtlasResolving;
 
 		protected override void			Awake		( )		
 		{
@@ -54,25 +58,47 @@ namespace Flexy.AssetRefs
 				throw;
 			}
 
+			if (_enableSpriteAtlasResolving)
+				SpriteAtlasManager.atlasRequested += BindSpriteAtlas;
+
 			Debug.Log($"[ContentService] Registered content directory '{_contentDirectory.BuildName}' from '{contentDirectoryPath}'. Catalogs: {_contentCatalogs.Length}.");
 		}
 		protected override void			OnDestroy	( )		
 		{
 			base.OnDestroy();
 		
+			if (_enableSpriteAtlasResolving)
+				SpriteAtlasManager.atlasRequested -= BindSpriteAtlas;
+
 			if (_contentDirectory.IsValid)
 				ContentLoadManager.UnregisterContentDirectory(_contentDirectory);
+		}
+
+		private void					BindSpriteAtlas	( String atlasName, Action<SpriteAtlas> bind )	
+		{
+			foreach (var catalog in _contentCatalogs)
+			{
+				if (!catalog.TryGetAtlas(atlasName, out var loadable))
+					continue;
+
+				bind((SpriteAtlas)loadable.Load());
+				return;
+			}
+
+			Debug.LogError($"[ContentService] Sprite atlas '{atlasName}' was not found in any registered content catalog.");
 		}
 
 		public override			T?				LoadAssetSync<T>	( AssetRef @ref ) where T : class	
 		{
 			var asset = GetContentLoadable(@ref).Load();
-			return GetSpecializedAsset<T>(asset);
+			var specializedAsset = GetSpecializedAsset<T>(asset);
+			return specializedAsset;
 		}
 		public override async	UniTask<T?>		LoadAssetAsync<T>	( AssetRef @ref ) where T : class	
 		{
 			var asset = await GetContentLoadable(@ref).LoadAsync();
-			return GetSpecializedAsset<T>(asset);
+			var specializedAsset = GetSpecializedAsset<T>(asset);
+			return specializedAsset;
 		}
 
 		public override void UnloadAsset<T>(AssetRef @ref)

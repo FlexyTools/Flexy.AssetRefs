@@ -12,10 +12,13 @@ namespace Flexy.AssetRefs.AssetLoaders
 		[SerializeField] LoadableObjectId[]	_assetLoadables		= Array.Empty<LoadableObjectId>();
 		[SerializeField] LoadableSceneId[]	_sceneLoadables		= Array.Empty<LoadableSceneId>();
 		[SerializeField] String[]			_sceneNames			= Array.Empty<String>();
+		[SerializeField] LoadableObjectId[]	_atlasLoadables		= Array.Empty<LoadableObjectId>();
+		[SerializeField] String[]			_atlasNames			= Array.Empty<String>();
 
 		private Dictionary<AssetRef, Loadable<Object>>	_assetsByRef = null!;
 		private Dictionary<SceneRef, LoadableSceneId>	_scenesByRef = null!;
 		private Dictionary<SceneRef, String>			_sceneNamesByRef = null!;
+		private Dictionary<String, Loadable<Object>>	_atlasesByName = null!;
 
 		public Loadable<Object>	GetLoadable		( AssetRef @ref )									{BuildDicts(); return _assetsByRef[@ref]; }
 		public LoadableSceneId	GetLoadable		( SceneRef @ref )									{BuildDicts(); return _scenesByRef[@ref]; }
@@ -23,19 +26,23 @@ namespace Flexy.AssetRefs.AssetLoaders
 		public Boolean			TryGetLoadable	( AssetRef @ref, out Loadable<Object> loadable )	{BuildDicts(); return _assetsByRef.TryGetValue(@ref, out loadable); }
 		public Boolean			TryGetLoadable	( SceneRef @ref, out LoadableSceneId loadable )		{BuildDicts(); return _scenesByRef.TryGetValue(@ref, out loadable); }
 		public Boolean			TryGetSceneName	( SceneRef @ref, out String sceneName )				{BuildDicts(); return _sceneNamesByRef.TryGetValue(@ref, out sceneName); }
+		public Boolean			TryGetAtlas		( String atlasName, out Loadable<Object> loadable )	{BuildDicts(); return _atlasesByName.TryGetValue(atlasName, out loadable); }
 
-		public	void	SetLoadables( AssetRef[] assetRefs, LoadableObjectId[] assetLoadables, LoadableSceneId[] sceneLoadables, String[] sceneNames )
+		public	void	SetLoadables( AssetRef[] assetRefs, LoadableObjectId[] assetLoadables, LoadableSceneId[] sceneLoadables, String[] sceneNames, LoadableObjectId[] atlasLoadables, String[] atlasNames )
 		{
-			if (assetRefs.Length != assetLoadables.Length || sceneLoadables.Length != sceneNames.Length)
+			if (assetRefs.Length != assetLoadables.Length || sceneLoadables.Length != sceneNames.Length || atlasLoadables.Length != atlasNames.Length)
 				throw new InvalidOperationException($"Content catalog arrays have different lengths");
 	
 			_assetRefs			= assetRefs;
 			_assetLoadables		= assetLoadables;
 			_sceneLoadables		= sceneLoadables;
 			_sceneNames			= sceneNames;
+			_atlasLoadables		= atlasLoadables;
+			_atlasNames			= atlasNames;
 			_assetsByRef		= null!;
 			_scenesByRef		= null!;
 			_sceneNamesByRef	= null!;
+			_atlasesByName		= null!;
 		}
 
 		private void BuildDicts ( )
@@ -63,6 +70,11 @@ namespace Flexy.AssetRefs.AssetLoaders
 				else
 					sceneNamesByRef.Add(@ref, _sceneNames[i]);
 			}
+
+			var atlasesByName = _atlasesByName = new Dictionary<String, Loadable<Object>>(_atlasLoadables.Length);
+			for (var i = 0; i < _atlasLoadables.Length; i++)
+				if (!atlasesByName.TryAdd(_atlasNames[i], new Loadable<Object>(_atlasLoadables[i])))
+					Debug.LogError($"Content catalog contains two sprite atlases named '{_atlasNames[i]}'.");
 		}
 
 		[StructLayout(LayoutKind.Explicit)]
