@@ -4,9 +4,16 @@ namespace Flexy.AssetRefs.Editor.PipelineTasks;
 public class SetUniversalVersion : IPipelineTask
 {
 	[SerializeField]	String?		_versionTag;
-	[SerializeField]	Int32		_n;
+	[Header( "Public Version")]
+	[SerializeField]	Boolean		_usePublicMajor;
+	[SerializeField]	UInt32		_publicMajor = 0;
+	[SerializeField]	Boolean		_usePublicMinor;
+	[SerializeField]	UInt32		_publicMinor = 0;
+
+	[Header( "Internal Version")]
 	[SerializeField]	ETimeSource	_timeSource;
 	[SerializeField]	EMajorType	_major;
+	[SerializeField]	Int32		_n;
 	[SerializeField]	EMinorType	_minor;
 	[SerializeField]	EBuildTime	_buildTime;
 	
@@ -74,18 +81,30 @@ public class SetUniversalVersion : IPipelineTask
 			EBuildTime.QuartersOfHoursAnd10th	=> time.Day == 31 ? $"99{time.Hour/2.4f:0}" : $"{time.Hour*4 + time.Minute/15:00}{Mathf.RoundToInt(time.Minute % 15 / 1.5f)}",
 		};
 		
-		var versionString = $"{major}.{minor}.{buildTime}";
+		var buildNumber	= Int64.Parse($"{major}{minor}{buildTime}") + _buildNumberOffset;
+		var publicMajor	= _usePublicMajor ? _publicMajor.ToString() : major.ToString();
+		var publicMinor	= _usePublicMajor ? $"{major}{minor}" : minor;
+		var revision	= buildTime;
+
+		if (_usePublicMinor)
+		{
+			revision	= $"{publicMinor}{buildTime}";
+			publicMinor	= _publicMinor.ToString();
+		}
+
+		var versionString = $"{publicMajor}.{publicMinor}.{revision}";
 
 		PlayerSettings.bundleVersion				= versionString;
 		
 		if (_setBuildNumber)
 		{
-			var buildNumber = Int32.Parse(versionString.Replace(".", "")) + _buildNumberOffset;
-			
-			PlayerSettings.Android.bundleVersionCode	= buildNumber;
-			PlayerSettings.macOS.buildNumber			= buildNumber.ToString();
-			PlayerSettings.tvOS.buildNumber				= buildNumber.ToString();
-			PlayerSettings.iOS.buildNumber				= buildNumber.ToString();
+			var appleBuildNumber = buildNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+			PlayerSettings.Android.bundleVersionCode	= checked((Int32)buildNumber);
+
+			PlayerSettings.macOS.buildNumber			= appleBuildNumber;
+			PlayerSettings.tvOS.buildNumber				= appleBuildNumber;
+			PlayerSettings.iOS.buildNumber				= appleBuildNumber;
 		}
 		
 		if (String.IsNullOrWhiteSpace(_versionTag))
